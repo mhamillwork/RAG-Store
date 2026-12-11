@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Collection, collections, login, me, setToken, getToken } from "./api/client";
+import { Collection, collections, login, me, sampleMode, setToken, getToken } from "./api/client";
 import { Account, isAdmin } from "./auth/session";
 import { AdminPage } from "./administration/AdminPage";
 import { CollectionsPage } from "./collections/CollectionsPage";
@@ -61,6 +61,7 @@ export function App() {
       <aside className="sidebar">
         <h1>RAG Store</h1>
         <p>{account.username}</p>
+        {sampleMode() && <p className="muted">Sample data. The document service is not connected to this site.</p>}
         <h2>Knowledge</h2>
         <button className={view === "global" ? "active" : ""} onClick={() => { setView("global"); setOpenId(null); }}>GLOBAL knowledge</button>
         <button className={view === "local" ? "active" : ""} onClick={() => { setView("local"); setOpenId(null); }}>My LOCAL knowledge</button>
