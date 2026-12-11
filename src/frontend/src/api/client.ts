@@ -1,3 +1,5 @@
+import { disableSample, enableSample, looksLikeHtml, sampleDownload, sampleMode, sampleResponse, sampleText } from "./sample";
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -14,12 +16,23 @@ export function getToken(): string {
 
 export function setToken(token: string): void {
   if (token) sessionStorage.setItem(TOKEN_KEY, token);
-  else sessionStorage.removeItem(TOKEN_KEY);
+  else {
+    sessionStorage.removeItem(TOKEN_KEY);
+    disableSample();
+  }
 }
 
-async function parse(response: Response): Promise<unknown> {
-  const text = await response.text();
-  const body = text ? JSON.parse(text) : {};
+export { sampleMode };
+
+function parseText(response: Response, text: string): unknown {
+  let body: { error?: { message?: string } } = {};
+  if (text) {
+    try {
+      body = JSON.parse(text) as { error?: { message?: string } };
+    } catch {
+      throw new ApiError(response.status, "The document service returned a page instead of data.");
+    }
+  }
   if (!response.ok) {
     const message = body?.error?.message || response.statusText;
     throw new ApiError(response.status, message);
@@ -28,6 +41,7 @@ async function parse(response: Response): Promise<unknown> {
 }
 
 export async function api(path: string, init: RequestInit = {}): Promise<unknown> {
+  if (sampleMode()) return sampleResponse(path, init);
   const headers = new Headers(init.headers);
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -35,7 +49,16 @@ export async function api(path: string, init: RequestInit = {}): Promise<unknown
     headers.set("Content-Type", "application/json");
   }
   const response = await fetch(path, { ...init, headers });
-  return parse(response);
+  const text = await response.text();
+  if (looksLikeHtml(text)) {
+    if (path === "/api/v1/auth/login" && typeof init.body === "string") {
+      const username = String((JSON.parse(init.body) as { username?: string }).username || "");
+      enableSample(username);
+      return sampleResponse(path, init);
+    }
+    throw new ApiError(response.status, "The document service is not available on this site.");
+  }
+  return parseText(response, text);
 }
 
 export function login(username: string, password: string) {
@@ -77,10 +100,16 @@ export function documentDetail(id: string) {
 }
 
 export function documentText(id: string) {
+  if (sampleMode()) return Promise.resolve(sampleText(id));
   return fetch(`/api/v1/documents/${id}/text`, { headers: { Authorization: `Bearer ${getToken()}` } }).then(async (response) => {
-    if (!response.ok) throw new ApiError(response.status, await response.text());
-    return response.text();
+    const text = await response.text();
+    if (!response.ok || looksLikeHtml(text)) throw new ApiError(response.status, "The document text is not available.");
+    return text;
   });
+}
+
+export function sampleFile(path: string): Response | null {
+  return sampleMode() ? sampleDownload(path) : null;
 }
 
 export function documentTables(id: string) {

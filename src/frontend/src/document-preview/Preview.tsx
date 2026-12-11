@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { documentDetail, documentTables, documentText, DocumentDetail, getToken, TablePreview } from "../api/client";
+import { documentDetail, documentTables, documentText, DocumentDetail, getToken, sampleFile, TablePreview } from "../api/client";
 
 export function Preview({ documentId, onClose }: { documentId: string; onClose: () => void }) {
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
@@ -56,7 +56,8 @@ export function Preview({ documentId, onClose }: { documentId: string; onClose: 
 }
 
 async function download(id: string, filename: string, kind = "download") {
-  const response = await fetch(`/api/v1/documents/${id}/${kind}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+  const path = `/api/v1/documents/${id}/${kind}`;
+  const response = sampleFile(path) ?? await fetch(path, { headers: { Authorization: `Bearer ${getToken()}` } });
   if (!response.ok) return;
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
